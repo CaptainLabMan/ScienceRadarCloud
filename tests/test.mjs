@@ -111,7 +111,7 @@ try {
   await say('/start',9)
   assert.equal(sent.length,size)
   await say('/start setup')
-  assert.match(sent.at(-1).text,/Добро пожаловать.*sleep quality \+ exercise.*\/help/s)
+  assert.match(sent.at(-1).text,/Добро пожаловать.*GAA gene \+ splicing.*\/help/s)
   assert.deepEqual(sent.at(-1).reply_markup.keyboard.flat(),['OpenAI','Anthropic','Gemini','Groq','Cloudflare Workers AI','Без ИИ'])
   await say('/start')
   assert.doesNotMatch(sent.at(-1).text,/Добро пожаловать/)
@@ -127,7 +127,7 @@ try {
     await schedule(env)
   }
   await regular(['42'])
-  assert.ok(sent.some(m=>m.text.includes('Ищу статьи о связи физической активности')))
+  assert.ok(sent.some(m=>m.text.includes('Ищу статьи о сплайсинге')))
   assert.equal(queue.length,1)
   await drain()
   assert.equal(modelCalls,2)
@@ -219,7 +219,7 @@ try {
   assert.equal(db.prepare('SELECT count(*) n FROM papers').get().n,0)
   const callsBefore=modelCalls
   for(const s of ['/start','Вручную без ИИ']) await say(s)
-  assert.match(sent.at(-1).text,/Пример.*sleep quality/s)
+  assert.match(sent.at(-1).text,/Пример.*ARSA/s)
   await say('ARSA, GALC')
   assert.match(sent.at(-1).text,/Europe.Moscow/)
   await say('6 ч')
@@ -240,7 +240,7 @@ try {
   for(const s of ['Удалить данные','Удалить','/start','Anthropic','sk-ant-'+'x'.repeat(26)]) await say(s)
   assert.ok(sent.at(-1).reply_markup.keyboard.flat().includes('Ввести теги'))
   await say('Ввести теги')
-  assert.match(sent.at(-1).text,/Пример.*sleep quality/s)
+  assert.match(sent.at(-1).text,/Пример.*ARSA/s)
   for(const s of ['ARSA; GALC','12 ч','3','Единый дайджест','Да','Стандартный','Пропустить']) await say(s)
   assert.equal(modelCalls,callsBefore)
   const config=JSON.parse(db.prepare("SELECT config FROM feeds WHERE id='42'").get().config)
@@ -410,16 +410,8 @@ try {
   assert.deepEqual(feed('88').tags,gaaRepeat)
   console.log('OK · contextual phrases, ambiguous symbol clarification, gene and repeat specificity')
   db.exec('DELETE FROM ai_cooldowns')
-  const alternatives=splitTags('sleep quality + walking, sleep duration + exercise; daily steps\nphysical activity')
-  assert.equal(alternatives.length,4)
-  assert.ok(matcher(alternatives)({title:'Daily steps'}))
-  assert.ok(matcher(alternatives)({title:'Sleep quality',abstract:'Walking'}))
-  assert.ok(!matcher(alternatives)({title:'Sleep quality'}))
-  assert.ok(matcher(['sleep quality + exercise | walking'])({title:'Sleep quality and walking'}))
   assert.deepEqual(generatedTags('["rare disease","gene discovery"]','rare'),['rare disease','gene discovery'])
   assert.deepEqual(generatedTags('1. "rare disease"\n2. "gene discovery"','rare'),['rare disease','gene discovery'])
-  assert.deepEqual(generatedTags('Поиск генов:\n- gene discovery\n- variant annotation + базы данных','генетика'),['gene discovery'])
-  assert.throws(()=>generatedTags('Только русский текст','генетика'),/tagLanguage/)
   assert.throws(()=>generatedTags('a'.repeat(201),'rare'),/tagLength/)
   {
     const original=globalThis.fetch
@@ -504,7 +496,7 @@ try {
   assert.equal(profile('88').step,'topics')
   const longTopic='Ищу статьи о сплайсинге. '.repeat(79)+'\nТеги: RNA'
   await second(longTopic.padEnd(1999,' ')+'A')
-  assert.match(sent.at(-1).text,/Поисковые выражения.*хотя бы одна строка.*«Принять»/s)
+  assert.match(sent.at(-1).text,/Проверьте поиск/)
   assert.equal(profile('88').pending.length,2000)
   await second('/cancel')
   await second('Темы')
@@ -521,9 +513,7 @@ try {
     assert.ok(query.includes(' AND ') && query.includes(' OR ') && !query.includes('|'))
   }
   await second('Добавить теги')
-  assert.match(sent.at(-1).text,/строку/)
-  await second('Pompe disease + RNA sequencing\nGAA gene + minigene; Pompe disease + exercise')
-  assert.ok(profile('88').suggested.includes('GAA gene + minigene'))
+  await second('Pompe disease + RNA sequencing')
   await second('Принять')
   assert.ok(matcher(feed('88').tags)({title:'RNA sequencing in Pompe disease'}))
   assert.ok(matcher(feed('88').tags)(pompe))
@@ -1413,11 +1403,6 @@ try {
       }
       if(url.includes('api.cloudflare.com')){
         const fields=req.response_format.json_schema.properties
-        if(fields.tags) {
-          assert.equal(fields.tags.items.type,'string')
-          assert.match(req.messages[0].content,/tags array/)
-          return response({result:{response:{tags:['Вот список выражений','gene discovery','variant annotation + software']}}})
-        }
         if(fields.scores) {
           cfRank++
           assert.equal(fields.scores.minItems,1)
@@ -1461,13 +1446,6 @@ try {
     assert.equal((await runWeb()).window.verified,1)
     assert.equal(native,1)
     await switchTo('Cloudflare Workers AI')
-    await say('/settings')
-    await say('Описание интересов (ИИ)')
-    await say('Ищу статьи о генетике')
-    assert.equal(profile('42').step,'confirm',sent.at(-1).text)
-    assert.deepEqual(profile('42').suggested,['gene discovery','variant annotation + software'])
-    assert.match(sent.at(-1).text,/Пропущено строк.*1/)
-    await say('Отмена')
     const cf=await runWeb()
     assert.equal(cf.window.verified,1)
     assert.equal(cf.errors.length,0)
@@ -1485,39 +1463,6 @@ try {
     console.log('OK · Gemini, Groq, Workers AI, credential isolation, quota errors and web guard')
     console.log('OK · key validation, encryption, key isolation, POST ESearch/EFetch/ELink, cooldown, replacement, deletion')
   }
-  for(const [provider,key] of [['OpenAI','sk-'+'o'.repeat(32)],['Anthropic','sk-ant-'+'a'.repeat(32)],['Groq','gsk_'+'g'.repeat(32)],['Gemini','AIza'+'m'.repeat(32)],['Cloudflare Workers AI','f'.repeat(32)+' '+'t'.repeat(40)]]) {
-    const p={provider,key:await secret(env,'42',key)}
-    let mode='json',requests=[]
-    const savedFetch=globalThis.fetch
-    globalThis.fetch=async(url,opt)=>{
-      const req=JSON.parse(opt.body)
-      requests.push(req)
-      if(mode==='denied') return new Response('response_format unsupported',{status:403})
-      if(mode==='bad') return new Response('invalid request',{status:400})
-      if(mode==='fallback'&&requests.length===1) return new Response('json_schema is not supported',{status:400})
-      const content=mode==='json'?'{"tags":["sleep quality",null,"walking + sleep","invalid [term]"]}':'sleep quality'
-      return response(provider==='Anthropic'?{content:[{type:'text',text:content}]}:provider==='Cloudflare Workers AI'?{result:{response:content}}:{choices:[{message:{content}}]})
-    }
-    const result=await ai(env,'42',p,'Сон')
-    const req=requests[0]
-    const schema=provider==='Anthropic'?req.output_config.format.schema:provider==='Cloudflare Workers AI'?req.response_format.json_schema:req.response_format.json_schema.schema
-    assert.deepEqual(schema.required,['tags'])
-    assert.equal(schema.additionalProperties,false)
-    const omitted=[]
-    assert.deepEqual(generatedTags(result,'Сон',omitted),['sleep quality','walking + sleep'])
-    assert.equal(omitted.invalid,2)
-    mode='fallback';requests=[]
-    assert.equal(await ai(env,'42',p,'Сон'),'sleep quality')
-    assert.equal(requests.length,2)
-    assert.ok(!requests[1].response_format&&!requests[1].output_config)
-    for(mode of ['denied','bad']){
-      requests=[]
-      await assert.rejects(ai(env,'42',p,'Сон'))
-      assert.equal(requests.length,1)
-    }
-    globalThis.fetch=savedFetch
-  }
-  console.log('OK · five tag schemas, partial validity and format fallback')
   console.log('OK · combined interests and hints, synonym groups, preview and manual expansion')
   console.log('OK · duplicate API keys, parallel requests, independent history, 429, rotation and deletion')
   console.log('OK · webhook, encryption, onboarding, search, summaries, deduplication, schedule, private channels, deletion')

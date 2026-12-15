@@ -1,4 +1,3 @@
-import {diagnostic} from '../ai/intelligence.mjs'
 import {looksLikeKey} from '../ai/providers.mjs'
 import {one,all,run,sql,send,searchTags,next,ai,generatedTags,limitNotice} from '../core.mjs'
 import {audit,rights as R,roleName,summary,redeem,live} from './access.mjs'
@@ -88,7 +87,7 @@ export async function team(env,u) {
   }
   if(action==='Темы с ИИ') {
     if(!paid) return home('Нужно разрешение на платный ИИ и подключённый ключ владельца.')
-    if(!p.step) return ask('topic','Введите тему до 600 символов. Отправка запроса расходует платный API владельца. Пример · Как физическая активность связана с качеством сна?')
+    if(!p.step) return ask('topic','Введите тему до 600 символов. Отправка запроса расходует платный API владельца. Пример · Интересуют варианты сплайсинга ARSA.')
     if(p.step==='acceptTopic') {
       if(v!=='Принять') return home('Изменения отменены.')
       c.topics=p.topic
@@ -101,14 +100,12 @@ export async function team(env,u) {
     if(!aiProfile.key) return home('Права или ключ изменились.')
     await audit(env,feed,actor,'Запрошена генерация тегов · ИИ').run()
     const omitted=[]
-    const trace={service:aiProfile.provider}
-    try {p.terms=generatedTags(await ai(env,r.bot,aiProfile,v,false,trace),v,omitted)}
-    catch(error) {return home(diagnostic(error,trace)+'. Попробуйте ввести выражения вручную.')}
+    try {p.terms=generatedTags(await ai(env,r.bot,aiProfile,v),v,omitted)} catch {return home('ИИ не сформировал теги. Попробуйте ввести их вручную.')}
     p.topic=v
     return ask('acceptTopic','Заменить теги канала и пересобрать очередь?\n'+p.terms.join('\n')+limitNotice(omitted),[['Принять']])
   }
   if(action==='Теги') {
-    const prompt=()=>ask('tags','Теги канала · '+c.tags.join(', ')+'\nПришлите весь список одним сообщением. Разделяйте выражения переносами строк, запятыми или точками с запятой. Очередь будет пересобрана.\n\nПример\nsleep quality + exercise\nsleep duration + physical activity')
+    const prompt=()=>ask('tags','Теги канала · '+c.tags.join(', ')+'\nПришлите весь новый список. Пример · ARSA gene + splicing, GALC gene. Уточняйте неоднозначные сокращения. Очередь будет пересобрана.')
     if(!p.step) return prompt()
     try {c.tags=searchTags(v)} catch {return prompt()}
     if(c.tags.some(x=>/^gaa$/i.test(x))) return prompt()

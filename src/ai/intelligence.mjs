@@ -29,7 +29,7 @@ export function diagnostic(e,trace) {
   else if(['TimeoutError','AbortError'].includes(e?.name)) why='истекло время ожидания'
   else if(e?.name==='SyntaxError') why='ответ не удалось разобрать как JSON'
   else if(e?.message==='scores') why='неверное число или формат оценок'
-  else if(e?.message==='tagLanguage') why='не удалось выделить английские выражения из ответа модели'
+  else if(e?.message==='tagLanguage') why='вместо английских тегов модель вернула описание или текст на русском'
   else if(e?.message==='tagLength') why='модель превысила лимит тегов (40 условий, до 200 символов каждое, до 1100 суммарно)'
   else if(['queries','tags'].includes(e?.message)) why='не получены подходящие поисковые фразы'
   else if(e?.message==='Provider empty') why='модель вернула пустой текст'

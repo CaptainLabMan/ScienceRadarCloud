@@ -18,22 +18,6 @@ export function validKey(provider,value) {
   return webEnabled(provider)&&/^sk-[\w-]{15,}$/.test(value)
 }
 
-const schema={type:'object',properties:{tags:{type:'array',items:{type:'string'}}},
-  required:['tags'],additionalProperties:false}
-export function tagFormat(provider) {
-  if(provider==='Anthropic') return {output_config:{format:{type:'json_schema',schema}}}
-  const json_schema=provider===cloud?schema:{name:'search_tags',schema,...(provider==='Gemini'?{}:{strict:true})}
-  return {response_format:{type:'json_schema',json_schema}}
-}
-
-// Never log or forward response bodies. Retry only when the format itself is rejected.
-export async function rejectsFormat(response) {
-  if(![400,422].includes(response.status)) return false
-  const body=await response.text().catch(()=>'')
-  return /response[_ .-]?format|json[_ .-]?schema|structured outputs?|output_config|output_format|response_schema/i.test(body)
-    && /not supported|does not support|unsupported|not available|not allowed|not permitted|unknown (?:field|parameter|name)|unrecognized|unexpected keyword|extra_forbidden|not implemented/i.test(body)
-}
-
 export async function generate(provider,credentials,messages,probe=false,meter=()=>{},task=false) {
   if(!validKey(provider,credentials)) throw Error('Invalid credentials')
   let url,body,key=credentials
@@ -58,21 +42,19 @@ export async function generate(provider,credentials,messages,probe=false,meter=(
     url='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
     body={messages,model:'gemini-3.1-flash-lite',max_tokens:probe?256:1600}
   } else throw Error('Unsupported provider')
-  if(task==='tags') Object.assign(body,tagFormat(provider))
   const r=await fetch(url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(probe?14000:30000),
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(body)})
   if(!r.ok) {
-    const formatRejected=task==='tags'&&await rejectsFormat(r)
     const h=r.headers.get('retry-after')
-    throw Object.assign(Error('Provider HTTP'),{status:r.status,formatRejected,retry:Math.max(1,Number(h)||Math.ceil((Date.parse(h)-Date.now())/1000)||60)})
+    throw Object.assign(Error('Provider HTTP'),{status:r.status,retry:Math.max(1,Number(h)||Math.ceil((Date.parse(h)-Date.now())/1000)||60)})
   }
   const data=await r.json()
   meter(data.usage??data.result?.usage)
   if(data.success===false||data.errors?.length) throw Error('Provider rejected')
   const root=provider===cloud?(data.result??data):data
   const result=provider===cloud?(root.response??root.choices?.[0]?.message?.content??root):data.choices?.[0]?.message?.content
-  if(provider===cloud&&['rank','refine','figures','tags'].includes(task)) {
-    const field=task==='rank'?'scores':task==='refine'?'queries':task==='tags'?'tags':'figures'
+  if(provider===cloud&&['rank','refine','figures'].includes(task)) {
+    const field=task==='rank'?'scores':task==='refine'?'queries':'figures'
     if(Array.isArray(result)) return JSON.stringify(result)
     if(Array.isArray(result?.[field])) return JSON.stringify(result[field])
   }
