@@ -2,7 +2,7 @@
   "name": "science-radar-cloud",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node test.mjs"},
+  "scripts": {"test": "node tests/test.mjs"},
   "engines": {"node": ">=24"},
   "devDependencies": {"wrangler": "^4.80.0"}
 }

@@ -110,8 +110,8 @@ def initialize():
             path.chmod(0o600)
     if config.exists():
         data = json.loads(config.read_text(encoding='utf8'))
-        if data.get('main') in ('worker.mjs','./worker.mjs'):
-            data['main']='../worker.mjs'
+        if data.get('main') in ('worker.mjs','./worker.mjs','../worker.mjs'):
+            data['main']='../src/worker.mjs'
             write(config,data)
     if not keys.exists() and any(path.exists() for path in legacy[1:]):
         sys.exit('Восстановите .private/.secrets.json из резервной копии. Новые ключи не создавались.')
@@ -130,8 +130,8 @@ def telegram(token, method, **params):
 
 
 def main():
-    if not (ROOT / 'worker.mjs').is_file():
-        sys.exit('Поместите deploy.py в папку ScienceRadarCloud рядом с worker.mjs.')
+    if not (ROOT / 'src/worker.mjs').is_file():
+        sys.exit('Поместите deploy.py в папку ScienceRadarCloud рядом с каталогом src.')
     if sys.argv[1:] not in ([],['--init-only']):
         sys.exit('Использование: python3 deploy.py [--init-only]')
     initialize()
@@ -142,7 +142,7 @@ def main():
         sys.exit('Установите Node.js 24 LTS с npm, затем перезапустите Terminal.')
     if int(command('node','-p','process.versions.node.split(".")[0]',capture=True))<24:
         sys.exit('Нужен Node.js 24 или новее.')
-    command('node','test.mjs')
+    command('node','tests/test.mjs')
     if not Path('node_modules/.bin/wrangler').exists():
         command('npm','install','--no-fund','--no-audit')
     if not keys.exists():
@@ -193,13 +193,13 @@ def main():
             cli('queues','info',queue)
         saved['queue']=queue
         write(state,saved)
-    write(config,dict(name=name,main='../worker.mjs',compatibility_date='2025-09-01',
+    write(config,dict(name=name,main='../src/worker.mjs',compatibility_date='2025-09-01',
         workers_dev=True,preview_urls=False,
         d1_databases=[dict(binding='DB',database_name=resource,database_id=saved['db'])],
         triggers=dict(crons=['* * * * *']),
         queues=dict(producers=[dict(binding='JOBS',queue=queue)],
                     consumers=[dict(queue=queue,max_batch_size=1,max_batch_timeout=1,max_retries=2,max_concurrency=1)])))
-    cli('d1','execute',resource,'--remote','--file='+str(ROOT / 'schema.sql'),'--yes')
+    cli('d1','execute',resource,'--remote','--file='+str(ROOT / 'db/schema.sql'),'--yes')
     output=cli('deploy','--secrets-file',str(keys),capture=True)
     urls=re.findall(r'https://[a-zA-Z0-9.-]+\.workers\.dev',output)
     url=next((x for x in urls if x.startswith('https://'+name+'.')),None)

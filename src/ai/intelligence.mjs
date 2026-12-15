@@ -1,8 +1,8 @@
 import {webService,tavily} from './discovery.mjs'
-import {arxivId,fetchArxiv} from './arxiv.mjs'
-import {ai,all,one,json,tags,secret} from './core.mjs'
-import {accepts,bm25,enabled} from './free.mjs'
-import {retryDelay,paper,europeRecord,searchExpression,rankBatch,store} from './sources.mjs'
+import {arxivId,fetchArxiv} from '../search/arxiv.mjs'
+import {ai,all,one,json,tags,secret} from '../core.mjs'
+import {accepts,bm25,enabled} from '../search/free.mjs'
+import {retryDelay,paper,europeRecord,searchExpression,rankBatch,store} from '../search/sources.mjs'
 
 const previousModes=['Стандартный','Интеллектуальный','Глубокий поиск']
 export const modes=['Стандартный (без ИИ)','Интеллектуальный (ИИ для отбора)','Глубокий (ИИ для поиска и отбора)']

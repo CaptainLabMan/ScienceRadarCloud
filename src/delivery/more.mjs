@@ -1,8 +1,8 @@
-import {audit} from './access.mjs'
-import {bm25,enabled,disabledReason} from './free.mjs'
-import {expand,expandArxiv,rerank} from './intelligence.mjs'
-import {one,all,run,sql,tg,send,tokenFor,hookSecret,ownerCheck} from './core.mjs'
-import {page,rankBatch,sources,retryDelay} from './sources.mjs'
+import {audit} from '../telegram/access.mjs'
+import {bm25,enabled,disabledReason} from '../search/free.mjs'
+import {expand,expandArxiv,rerank} from '../ai/intelligence.mjs'
+import {one,all,run,sql,tg,send,tokenFor,hookSecret,ownerCheck} from '../core.mjs'
+import {page,rankBatch,sources,retryDelay} from '../search/sources.mjs'
 
 const ttl=86400000
 const names=['PubMed','Europe PMC','Препринты','arXiv']

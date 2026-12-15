@@ -1,9 +1,9 @@
-import {looksLikeKey} from './providers.mjs'
-import {one,all,run,sql,send,tags,next,ai,generatedTags} from './core.mjs'
+import {looksLikeKey} from '../ai/providers.mjs'
+import {one,all,run,sql,send,tags,next,ai,generatedTags} from '../core.mjs'
 import {audit,rights as R,roleName,summary,redeem,live} from './access.mjs'
-import {periods,range} from './periods.mjs'
+import {periods,range} from '../delivery/periods.mjs'
 import {extraMenu} from './extras.mjs'
-import {describe} from './free.mjs'
+import {describe} from '../search/free.mjs'
 
 const duration=86400000
 const choose='Выбрать канал'

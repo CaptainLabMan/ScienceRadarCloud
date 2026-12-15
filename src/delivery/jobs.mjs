@@ -1,12 +1,12 @@
-import {validGrant,live,audit} from './access.mjs'
-import {excerpt,bm25} from './free.mjs'
-import {scheduledOrder} from './intelligence.mjs'
+import {validGrant,live,audit} from '../telegram/access.mjs'
+import {excerpt,bm25} from '../search/free.mjs'
+import {scheduledOrder} from '../ai/intelligence.mjs'
 import {illustrations,postArticle} from './figures.mjs'
-import {one,all,run,next,ai,tokenFor,send,ownerCheck} from './core.mjs'
+import {one,all,run,next,ai,tokenFor,send,ownerCheck} from '../core.mjs'
 import {following,watchStart} from './periods.mjs'
 import {collect,search,finish,progress} from './more.mjs'
-import {arxivId} from './arxiv.mjs'
-import {page,store,sources,retryDelay} from './sources.mjs'
+import {arxivId} from '../search/arxiv.mjs'
+import {page,store,sources,retryDelay} from '../search/sources.mjs'
 const date=t=>new Date(t).toISOString().slice(0,10)
 
 export async function schedule(env) {

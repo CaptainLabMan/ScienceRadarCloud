@@ -1,4 +1,4 @@
-import {json} from './core.mjs'
+import {json} from '../core.mjs'
 import {publicationTypes,species} from './free.mjs'
 const clean=s=>(s||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()
 const fields=(s,name)=>Array.from(s.matchAll(new RegExp('<'+name+'\\b[^>]*>([\\s\\S]*?)</'+name+'>','g')),m=>clean(m[1]))

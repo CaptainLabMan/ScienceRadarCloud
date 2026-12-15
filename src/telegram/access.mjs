@@ -1,4 +1,4 @@
-import {one,all,run,sql,tg,send,hookSecret,tokenFor,ownerCheck} from './core.mjs'
+import {one,all,run,sql,tg,send,hookSecret,tokenFor,ownerCheck} from '../core.mjs'
 const labels=['Предпросмотр','Публикация','Темы и теги','Фильтры','Расписание','Оформление и размер выдачи','Пауза и запуск','Платный ИИ']
 export const rights={preview:1,publish:2,tags:4,filters:8,schedule:16,format:32,pause:64,ai:128}
 const roles=new Map([['Администратор',127],['Редактор',3],['Читатель',0]])

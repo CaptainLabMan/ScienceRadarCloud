@@ -1,4 +1,4 @@
-import {all,ai,tg,send} from './core.mjs'
+import {all,ai,tg,send} from '../core.mjs'
 const archive='https://pmc-oa-opendata.s3.amazonaws.com/'
 const clean=s=>(s||'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()
 const clip=(s,n)=>s.length<=n?s:s.slice(0,n-1).replace(/[\uD800-\uDBFF]$/,'')+'…'

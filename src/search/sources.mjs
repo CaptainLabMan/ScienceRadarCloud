@@ -2,7 +2,7 @@ import {ncbiClient} from './ncbi.mjs'
 import {fetchArxiv} from './arxiv.mjs'
 import {fetchPapers,linked} from './pubmed.mjs'
 import {accepts,bm25,enabled,publicationTypes,species,bases as sources} from './free.mjs'
-import {json,sql,all} from './core.mjs'
+import {json,sql,all} from '../core.mjs'
 export {sources}
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const plain=s=>(s||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<')

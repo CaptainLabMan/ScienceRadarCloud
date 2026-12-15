@@ -1,6 +1,6 @@
-import {groqSearch} from './discovery.mjs'
-import {chain} from './switching.mjs'
-import {extraProviders,generate,webEnabled} from './providers.mjs'
+import {groqSearch} from './ai/discovery.mjs'
+import {chain} from './ai/switching.mjs'
+import {extraProviders,generate,webEnabled} from './ai/providers.mjs'
 export const sql = (env, query, ...args) => env.DB.prepare(query).bind(...args)
 export const one = (env, query, ...args) => sql(env, query, ...args).first()
 export const run = (env, query, ...args) => sql(env, query, ...args).run()

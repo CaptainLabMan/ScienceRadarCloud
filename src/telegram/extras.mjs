@@ -1,7 +1,7 @@
-import {categories} from './arxiv.mjs'
-import {disabledReason,options,filterRows,describe,phrases,expandTags} from './free.mjs'
-import {suggestedTerms} from './pubmed.mjs'
-import {tags} from './core.mjs'
+import {categories} from '../search/arxiv.mjs'
+import {disabledReason,options,filterRows,describe,phrases,expandTags} from '../search/free.mjs'
+import {suggestedTerms} from '../search/pubmed.mjs'
+import {tags} from '../core.mjs'
 const cancel=[['Отмена']]
 const actions=new Map([['Похожие статьи','similar'],['Более новые похожие','newer'],['Цитирующие статьи','cited']])
 export async function extraMenu({p,c,value,respond,save}) {
@@ -40,8 +40,8 @@ export async function extraMenu({p,c,value,respond,save}) {
     const key=Object.keys(options).find(k=>options[k][0]===value)
     if(key) {
       p.field=key
-      const prompt=key==='subject'?'Объект исследования\n\n«Люди и мыши» требует признаков обоих объектов в одной работе. Метод выбирается в разделе «Определение объекта». «Свой вариант» ищет по словам.':
-        key==='strictMesh'?'Для вариантов «Люди», «Мыши» и «Люди и мыши».\n\nРасширенный · по умолчанию. Учитывает MeSH, название, аннотацию и ключевые слова, включая препринты. Возможны случайные упоминания.\n\nСтрогий MeSH · только рубрики базы. Работы без разметки и источники препринтов исключаются.':value
+      const prompt=key==='subject'?'Объект исследования\n\n«Люди или мыши» включает исследования на людях, на мышах и на обеих группах. Достаточно одного совпадения. Метод выбирается в разделе «Определение объекта». «Свой вариант» ищет по словам.':
+        key==='strictMesh'?'Для вариантов «Люди», «Мыши» и «Люди или мыши».\n\nРасширенный · по умолчанию. Учитывает MeSH, название, аннотацию и ключевые слова, включая препринты. Возможны случайные упоминания.\n\nСтрогий MeSH · только рубрики базы. Работы без разметки и источники препринтов исключаются.':value
       return ask('enumFilter',prompt,Object.keys(options[key][1]).map(v=>[v]))
     }
     return filters()
@@ -59,6 +59,7 @@ export async function extraMenu({p,c,value,respond,save}) {
       p.field='subject'
       if(value==='Только люди (MeSH)') value='Люди'
     }
+    if(p.field==='subject'&&value==='Люди и мыши') value='Люди или мыши'
     const labels=options[p.field][1]
     if(Object.hasOwn(labels,value)) {
       if(p.field==='subject') {

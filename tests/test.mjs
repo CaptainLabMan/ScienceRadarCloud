@@ -1,34 +1,34 @@
-import {expand} from './intelligence.mjs'
-import {webService} from './discovery.mjs'
-import {diagnostic} from './intelligence.mjs'
-import {deepReport} from './more.mjs'
-import {ncbiClient} from './ncbi.mjs'
-import {breakdown,counts} from './more.mjs'
-import {arxivId,parseAtom} from './arxiv.mjs'
-import {bm25,excerpt,accepts,expandTags,describe,enabled} from './free.mjs'
-import {paper,europeRecord} from './sources.mjs'
-import {identifiers,score} from './intelligence.mjs'
-import {ai} from './core.mjs'
-import {collect} from './more.mjs'
-import {range,watchStart,following} from './periods.mjs'
-import {rankBatch,page} from './sources.mjs'
-import {extract,postArticle,illustrations,checkFigures} from './figures.mjs'
+import {expand} from '../src/ai/intelligence.mjs'
+import {webService} from '../src/ai/discovery.mjs'
+import {diagnostic} from '../src/ai/intelligence.mjs'
+import {deepReport} from '../src/delivery/more.mjs'
+import {ncbiClient} from '../src/search/ncbi.mjs'
+import {breakdown,counts} from '../src/delivery/more.mjs'
+import {arxivId,parseAtom} from '../src/search/arxiv.mjs'
+import {bm25,excerpt,accepts,expandTags,describe,enabled} from '../src/search/free.mjs'
+import {paper,europeRecord} from '../src/search/sources.mjs'
+import {identifiers,score} from '../src/ai/intelligence.mjs'
+import {ai} from '../src/core.mjs'
+import {collect} from '../src/delivery/more.mjs'
+import {range,watchStart,following} from '../src/delivery/periods.mjs'
+import {rankBatch,page} from '../src/search/sources.mjs'
+import {extract,postArticle,illustrations,checkFigures} from '../src/delivery/figures.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import worker from './worker.mjs'
-import {matcher,searchExpression} from './sources.mjs'
-import {generatedTags,gaaGene,gaaRepeat,next,secret,hookSecret} from './core.mjs'
-import {processJob,schedule} from './jobs.mjs'
+import worker from '../src/worker.mjs'
+import {matcher,searchExpression} from '../src/search/sources.mjs'
+import {generatedTags,gaaGene,gaaRepeat,next,secret,hookSecret} from '../src/core.mjs'
+import {processJob,schedule} from '../src/delivery/jobs.mjs'
 
 // The deployment compatibility date rejects redirect error in workerd.
-for(const name of ['ncbi','arxiv','figures','intelligence']) {
+for(const name of ['../src/search/ncbi','../src/search/arxiv','../src/delivery/figures','../src/ai/intelligence']) {
   const code=readFileSync(new URL(name+'.mjs',import.meta.url),'utf8')
   assert.doesNotMatch(code,/redirect\s*:\s*['"]error['"]/)
   assert.match(code,/redirect\s*:\s*['"]manual['"]/)
 }
 const db=new DatabaseSync(':memory:')
-db.exec(readFileSync(new URL('schema.sql',import.meta.url),'utf8'))
+db.exec(readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8'))
 const queue=[],sent=[]
 const env={
   HOOK_KEY:'test',DATA_KEY:btoa('a'.repeat(32)),MANAGER_TOKEN:'test',
@@ -753,7 +753,7 @@ try {
     for(const [record,h,m] of [[item,true,false],[specimen('Mice, Inbred C57BL'),false,true],[specimen('Humans','Mice'),true,true],[specimen('Animals','Rats'),false,false]]) {
       assert.equal(accepts(record,{subject:'human'}),h)
       assert.equal(accepts(record,{subject:'mouse'}),m)
-      assert.equal(accepts(record,{subject:'both'}),h&&m)
+      for(const strictMesh of [false,true]) assert.equal(accepts(record,{subject:'both',strictMesh}),h||m)
       assert.ok(accepts(record,{}))
     }
     assert.match(describe({human:true}),/Объект исследования · Люди/)
@@ -765,7 +765,12 @@ try {
     assert.ok(accepts({abstract:'28 patients and murine models'},{subject:'both'}))
     assert.ok(accepts({title:'Analysis',meta:{keywords:'Mus musculus'}},{subject:'mouse'}))
     assert.ok(!accepts({abstract:'non-human primates'},{subject:'human'}))
-    assert.ok(!accepts({abstract:'Patients with a rare disease'},{subject:'both'}))
+    assert.ok(accepts({abstract:'Patients with a rare disease'},{subject:'both'}))
+    assert.ok(accepts({title:'Modelling disease in mice'},{subject:'both'}))
+    assert.ok(!accepts({title:'Analysis in zebrafish'},{subject:'both'}))
+    assert.ok(!accepts({abstract:'Patients with a rare disease'},{subject:'both',strictMesh:true}))
+    for(const title of ['zebrafish study','rat study']) assert.ok(accepts({title},{subject:['rat','zebrafish']}))
+    assert.ok(!accepts({title:'mouse study'},{subject:['rat','zebrafish']}))
     const sampleReport={totals:[72,18,0,0],count:77,buffer:[],issues:{0:{reason:'HTTP 429'},1:{reason:'тайм-аут'}}}
     const details=breakdown(sampleReport,{subject:'human',strictMesh:true})
     for(const name of ['bioRxiv','medRxiv','arXiv']) assert.ok(details.includes('⏸ '+name+' — строгий MeSH · Люди'))
@@ -828,10 +833,12 @@ try {
     assert.deepEqual(cfg().filters.sources,[0,1])
     assert.deepEqual(cfg().filters.not,['cancer','oncology'])
     for(const t of ['Фильтры','Объект исследования']) await say(t)
-    assert.deepEqual(sent.at(-1).reply_markup.keyboard.flat(),['Все объекты','Люди','Мыши','Люди и мыши','Свой вариант','Отмена'])
+    assert.deepEqual(sent.at(-1).reply_markup.keyboard.flat(),['Все объекты','Люди','Мыши','Люди или мыши','Свой вариант','Отмена'])
     for(const t of ['Люди и мыши','Применить фильтры']) await say(t)
     assert.equal(cfg().filters.subject,'both')
-    assert.match(describe(cfg().filters),/Расширенный/)
+    assert.match(describe(cfg().filters),/Люди или мыши · Расширенный/)
+    for(const t of ['Фильтры','Объект исследования','Люди или мыши','Применить фильтры']) await say(t)
+    assert.equal(cfg().filters.subject,'both')
     for(const t of ['Фильтры','Определение объекта','Строгий MeSH','Применить фильтры']) await say(t)
     assert.ok(cfg().filters.strictMesh)
     for(const t of ['Фильтры','Определение объекта','Расширенный','Применить фильтры']) await say(t)

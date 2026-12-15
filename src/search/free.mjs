@@ -1,4 +1,4 @@
-import {json,tags} from './core.mjs'
+import {json,tags} from '../core.mjs'
 const norm=s=>(s||'').normalize('NFKC').toLowerCase().replace(/α/g,' alpha ').replace(/[^\p{L}\d]+/gu,' ').trim()
 const words=s=>norm(s).split(' ').filter(Boolean)
 const contains=(text,t)=>text.includes(' '+norm(t)+' ')
@@ -25,7 +25,7 @@ export function disabledReason(f={},i,archive=false) {
   if(!has(i)&&!(ppr&&has(1))) return 'не выбран в источниках'
   if(i<2) return ''
   if(f.noPre) return 'препринты исключены'
-  if(strictSubject(f)) return 'строгий MeSH · '+({human:'Люди',mouse:'Мыши',both:'Люди и мыши'}[subject(f)])
+  if(strictSubject(f)) return 'строгий MeSH · '+({human:'Люди',mouse:'Мыши',both:'Люди или мыши'}[subject(f)])
   if(!ppr&&f.type) return 'фильтр типа статьи'
   if(!ppr&&f.lang) return 'фильтр языка'
   return ''
@@ -41,8 +41,10 @@ export function accepts(v,f={}) {
   const target=subject(f)
   if(typeof target==='string') {
     const evidence=strictSubject(f)?m:subjectEvidence(v,norm([v.title,v.abstract,m.keywords].join(' ')))
-    if((target==='human'||target==='both')&&!evidence.human) return false
-    if((target==='mouse'||target==='both')&&!evidence.mouse) return false
+    // Keep the stored 'both' preset compatible with existing subscriptions.
+    if(target==='both'&&!evidence.human&&!evidence.mouse) return false
+    if(target==='human'&&!evidence.human) return false
+    if(target==='mouse'&&!evidence.mouse) return false
   }
   if(Array.isArray(target)) {
     const fields=[v.title,v.abstract,m.keywords].map(t=>' '+norm(t)+' ')
@@ -175,7 +177,7 @@ export const options={
   type:['Тип статьи',{'Все типы':'','Исследования':'research','Обзоры литературы':'review','Клинические случаи':'case','Клинические испытания':'trial'}],
   lang:['Язык',{'Любой язык':'','Английский':'eng','Русский':'rus','Немецкий':'ger','Французский':'fre','Испанский':'spa'}],
   oa:['Открытый доступ',{'Любой доступ':false,'Только открытый':true}],
-  subject:['Объект исследования',{'Все объекты':'','Люди':'human','Мыши':'mouse','Люди и мыши':'both','Свой вариант':'custom'}],
+  subject:['Объект исследования',{'Все объекты':'','Люди':'human','Мыши':'mouse','Люди или мыши':'both','Свой вариант':'custom'}],
   strictMesh:['Определение объекта',{'Расширенный':false,'Строгий MeSH':true}],
   noPre:['Препринты',{'Включать':false,'Исключать':true}]
 }
@@ -183,7 +185,7 @@ export const filterRows=[['Обязательные слова','Исключа�
 export function describe(f={}) {
   const settings=Object.entries(options).filter(([k])=>k!=='subject'&&k!=='strictMesh'&&f[k]).map(([k,[,labels]])=>Object.keys(labels).find(v=>labels[v]===f[k]))
   const target=subject(f)
-  if(target) settings.push('Объект исследования · '+(Array.isArray(target)?target.join(', '):Object.keys(options.subject[1]).find(k=>options.subject[1][k]===target)+(strictSubject(f)?' · Строгий MeSH':' · Расширенный')))
+  if(target) settings.push('Объект исследования · '+(Array.isArray(target)?target.join(' ИЛИ '):Object.keys(options.subject[1]).find(k=>options.subject[1][k]===target)+(strictSubject(f)?' · Строгий MeSH':' · Расширенный')))
   if(f.must?.length) settings.push('Нужны все · '+f.must.join(', '))
   if(f.not?.length) settings.push('Исключить · '+f.not.join(', '))
   if(f.sources) settings.push('Источники · '+f.sources.map(i=>bases[i]).join(', '))

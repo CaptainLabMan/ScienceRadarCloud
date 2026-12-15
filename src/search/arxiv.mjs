@@ -1,4 +1,4 @@
-import {one,run} from './core.mjs'
+import {one,run} from '../core.mjs'
 import {accepts} from './free.mjs'
 
 const endpoint='https://export.arxiv.org/api/query'

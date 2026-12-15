@@ -1,4 +1,4 @@
-import {one,run,secret,hookSecret,send,tg} from './core.mjs'
+import {one,run,secret,hookSecret,send,tg} from '../core.mjs'
 const root='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 

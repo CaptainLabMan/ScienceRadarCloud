@@ -14,8 +14,9 @@ class Layout(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.private = self.root / '.private'
-        shutil.copyfile(Path(__file__).with_name('deploy.py'), self.root / 'deploy.py')
-        (self.root / 'worker.mjs').touch()
+        shutil.copyfile(Path(__file__).resolve().parents[1] / 'deploy.py', self.root / 'deploy.py')
+        (self.root / 'src').mkdir()
+        (self.root / 'src/worker.mjs').touch()
         self.git('init', '-q')
 
     def git(self, *args):
@@ -49,7 +50,7 @@ class Layout(unittest.TestCase):
             dest=self.private / name
             self.assertEqual(dest.stat().st_mode & 0o777, 0o600)
             if name=='wrangler.json':
-                self.assertEqual(json.loads(dest.read_text())['main'],'../worker.mjs')
+                self.assertEqual(json.loads(dest.read_text())['main'],'../src/worker.mjs')
             else:
                 self.assertEqual(dest.read_text(),value)
         self.git('add','.')
