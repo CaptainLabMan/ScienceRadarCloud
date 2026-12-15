@@ -9,7 +9,7 @@ export async function extraMenu({p,c,value,respond,save}) {
     p.step=step
     return respond(text,[...buttons,...cancel])
   }
-  const customSubject=()=>ask('customSubject','Введите до 12 названий или синонимов через запятую. Достаточно одного совпадения в названии, аннотации, ключевых словах или MeSH. Лучше вводить по-английски.\n\nПример\nzebrafish, Danio rerio')
+  const customSubject=()=>ask('customSubject','Введите до 12 названий или синонимов с новой строки, через запятую или точку с запятой. Достаточно одного совпадения в названии, аннотации, ключевых словах или MeSH. Лучше вводить по-английски.\n\nПример\nzebrafish, Danio rerio')
   const arxivMenu=()=>ask('arxivFilter','Категории arXiv · по умолчанию все. Укажите до 12 кодов через запятую. Подходит любое совпадение, включая дополнительные категории.\n\nq-bio.GN — геномика и сплайсинг\nq-bio.BM — биомолекулы\nq-bio.QM — количественные методы\nq-bio.MN — молекулярные сети\ncs.LG, stat.ML — машинное обучение\ncs.AI — искусственный интеллект\n\nПример\nq-bio.GN, cs.LG\n\nДругие коды — https://arxiv.org/category_taxonomy. Проверьте регистр и написание. Для поиска только в arXiv выберите источник 5.',[['Все категории'],['q-bio.GN','q-bio.QM'],['q-bio.BM','q-bio.MN'],['cs.LG','cs.AI','stat.ML']])
   const filters=()=>{
     p.step='filters'
@@ -32,7 +32,7 @@ export async function extraMenu({p,c,value,respond,save}) {
     if(value==='Сбросить фильтры') {p.filters={};return filters()}
     if(value==='Обязательные слова'||value==='Исключаемые слова') {
       p.field=value==='Обязательные слова'?'must':'not'
-      return ask('phraseFilter',value+' · до 12 фраз через запятую. Ищу в заголовке и аннотации. '+(p.field==='must'?'Нужны все фразы.\nПример\nARSA, splicing':'Достаточно одной для исключения.\nПример\ncancer, oncology'),[['Очистить']])
+      return ask('phraseFilter',value+' · до 12 фраз с новой строки, через запятую или точку с запятой. Ищу в заголовке и аннотации. '+(p.field==='must'?'Нужны все фразы.\nПример\nsleep quality, exercise':'Достаточно одной для исключения.\nПример\nshift work, jet lag'),[['Очистить']])
     }
     if(value==='Категории arXiv') return arxivMenu()
     if(value==='Источники') return ask('baseFilter','Отправьте номера через запятую. Например 1, 2.\n1. PubMed\n2. Europe PMC\n3. bioRxiv\n4. medRxiv\n5. arXiv\nПри разовом поиске bioRxiv и medRxiv доступны через Europe PMC. arXiv запрашивается отдельно.',[['Все источники']])
@@ -73,7 +73,7 @@ export async function extraMenu({p,c,value,respond,save}) {
   }
   if(p.step==='phraseFilter') {
     try {p.filters[p.field]=phrases(value)}
-    catch {return ask('phraseFilter','Введите до 12 слов или фраз через запятую, без операторов. Пример · ARSA, splicing',[['Очистить']])}
+    catch {return ask('phraseFilter','Введите до 12 слов или фраз с новой строки, через запятую или точку с запятой, без операторов. Пример · sleep quality, exercise',[['Очистить']])}
     return filters()
   }
   if(p.step==='threshold') {

@@ -1,7 +1,7 @@
 import {audit} from '../telegram/access.mjs'
 import {bm25,enabled,disabledReason} from '../search/free.mjs'
 import {expand,expandArxiv,rerank} from '../ai/intelligence.mjs'
-import {one,all,run,sql,tg,send,tokenFor,hookSecret,ownerCheck} from '../core.mjs'
+import {searchConfig,one,all,run,sql,tg,send,tokenFor,hookSecret,ownerCheck} from '../core.mjs'
 import {page,rankBatch,sources,retryDelay} from '../search/sources.mjs'
 
 const ttl=86400000
@@ -254,7 +254,7 @@ export async function continueFeed(env,id,u,dispatch) {
     match[2],Date.now(),id,user.id)
   if(!row) return answer('Кнопка уже использована или устарела.')
   if(row.job||row.lease>Date.now()) return answer('Сбор ещё идёт. Повторите позже.')
-  const c=JSON.parse(row.config)
+  const c=searchConfig(row.config)
   const state=JSON.parse(row.payload)
   const retry=['retry:','republish:','/retry '].includes(match[1])
   if(retry) {

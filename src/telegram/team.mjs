@@ -1,5 +1,6 @@
+import {diagnostic} from '../ai/intelligence.mjs'
 import {looksLikeKey} from '../ai/providers.mjs'
-import {one,all,run,sql,send,tags,next,ai,generatedTags} from '../core.mjs'
+import {one,all,run,sql,send,searchTags,next,ai,generatedTags,limitNotice} from '../core.mjs'
 import {audit,rights as R,roleName,summary,redeem,live} from './access.mjs'
 import {periods,range} from '../delivery/periods.mjs'
 import {extraMenu} from './extras.mjs'
@@ -49,13 +50,14 @@ export async function team(env,u) {
     return sendTo(text,keys)
   }
   const home=(note='')=>{
-    const keys=[...buttons].filter(([key,bit])=>can(bit)&&(key!=='Темы с ИИ'||paid)&&key!==(r.due?'Возобновить':'Пауза')).map(([key])=>[key])
+    const keys=[...buttons].filter(([key,bit])=>can(bit)&&(key!=='Темы с ИИ'||paid)&&key!==(r.due?'Возобновить':'Пауза')).map(([key])=>[key==='Темы с ИИ'?'Описание интересов (ИИ)':key==='Теги'?'Поисковые выражения':key])
     return reply([note,c.title+' · '+roleName(r.rights),summary(r.rights),r.rights===0?'Читайте выпуски в канале Telegram. Подписку оформляет владелец канала.':'',can(R.pause)||can(R.schedule)?(r.due?'Рассылка активна':'На паузе'):''].filter(Boolean).join('\n'),[...keys,[choose,'К фабрике']],{})
   }
   if(open||['Отмена','/cancel','/settings'].includes(v)) return home()
   if(!p.action) {
-    if(!buttons.has(v)||!can(buttons.get(v))) return home('Действие недоступно.')
-    p.action=v
+    const selected=v==='Описание интересов (ИИ)'?'Темы с ИИ':v==='Поисковые выражения'?'Теги':v
+    if(!buttons.has(selected)||!can(buttons.get(selected))) return home('Действие недоступно.')
+    p.action=selected
     p.version=r.version
   }
   if(['Лимит','Лимиты'].includes(p.action)) p.action='Размер выдачи'
@@ -86,7 +88,7 @@ export async function team(env,u) {
   }
   if(action==='Темы с ИИ') {
     if(!paid) return home('Нужно разрешение на платный ИИ и подключённый ключ владельца.')
-    if(!p.step) return ask('topic','Введите тему до 600 символов. Отправка запроса расходует платный API владельца. Пример · Интересуют варианты сплайсинга ARSA.')
+    if(!p.step) return ask('topic','Введите тему до 600 символов. Отправка запроса расходует платный API владельца. Пример · Как физическая активность связана с качеством сна?')
     if(p.step==='acceptTopic') {
       if(v!=='Принять') return home('Изменения отменены.')
       c.topics=p.topic
@@ -98,14 +100,17 @@ export async function team(env,u) {
     const aiProfile=JSON.parse(auth?.profile||'{}')
     if(!aiProfile.key) return home('Права или ключ изменились.')
     await audit(env,feed,actor,'Запрошена генерация тегов · ИИ').run()
-    try {p.terms=generatedTags(await ai(env,r.bot,aiProfile,v),v)} catch {return home('ИИ не сформировал теги. Попробуйте ввести их вручную.')}
+    const omitted=[]
+    const trace={service:aiProfile.provider}
+    try {p.terms=generatedTags(await ai(env,r.bot,aiProfile,v,false,trace),v,omitted)}
+    catch(error) {return home(diagnostic(error,trace)+'. Попробуйте ввести выражения вручную.')}
     p.topic=v
-    return ask('acceptTopic','Заменить теги канала и пересобрать очередь?\n'+p.terms.join('\n'),[['Принять']])
+    return ask('acceptTopic','Заменить теги канала и пересобрать очередь?\n'+p.terms.join('\n')+limitNotice(omitted),[['Принять']])
   }
   if(action==='Теги') {
-    const prompt=()=>ask('tags','Теги канала · '+c.tags.join(', ')+'\nПришлите весь новый список. Пример · ARSA gene + splicing, GALC gene. Уточняйте неоднозначные сокращения. Очередь будет пересобрана.')
+    const prompt=()=>ask('tags','Теги канала · '+c.tags.join(', ')+'\nПришлите весь список одним сообщением. Разделяйте выражения переносами строк, запятыми или точками с запятой. Очередь будет пересобрана.\n\nПример\nsleep quality + exercise\nsleep duration + physical activity')
     if(!p.step) return prompt()
-    try {c.tags=tags(v)} catch {return prompt()}
+    try {c.tags=searchTags(v)} catch {return prompt()}
     if(c.tags.some(x=>/^gaa$/i.test(x))) return prompt()
     delete c.topics
     return save(false,true)

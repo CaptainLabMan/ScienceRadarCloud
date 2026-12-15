@@ -6,11 +6,11 @@ import {team} from './telegram/team.mjs'
 import {accessMenu,audit} from './telegram/access.mjs'
 import {extraMenu} from './telegram/extras.mjs'
 import {describe} from './search/free.mjs'
-import {modes,modeIndex} from './ai/intelligence.mjs'
+import {modes,modeIndex,diagnostic} from './ai/intelligence.mjs'
 import {continueFeed} from './delivery/more.mjs'
 import {periods,range,intervals,frequency} from './delivery/periods.mjs'
 import {checkFigures} from './delivery/figures.mjs'
-import {one,all,run,sql,secret,hookSecret,tg,tokenFor,send,ai,tags,generatedTags,parseInterests,gaaContext,contextualGaa,gaaGene,gaaRepeat,next,ownerCheck} from './core.mjs'
+import {searchTags,replayedTags,searchConfig,one,all,run,sql,secret,hookSecret,tg,tokenFor,send,ai,tags,generatedTags,fitSuggestions,limitNotice,parseInterests,gaaContext,contextualGaa,gaaGene,gaaRepeat,next,ownerCheck} from './core.mjs'
 import {schedule,processJob} from './delivery/jobs.mjs'
 
 const link=(text,url)=>({inline_keyboard:[[{text,url}]]})
@@ -51,11 +51,12 @@ const welcome=`🔬 Добро пожаловать в Science Radar!
 
 «Без ИИ» — бесплатно. Личный ключ NCBI для PubMed можно добавить позже в настройках. Введите до 40 тегов на английском. Я ищу их в названиях и аннотациях.
 
-GAA gene + splicing, Pompe disease + exon skipping
+sleep quality + exercise
+sleep duration + physical activity
 
-Запятая разделяет варианты поиска. Знак + с пробелами означает, что в статье должны встретиться оба выражения.
+Пишите по одному выражению на строку или разделяйте их запятыми или точками с запятой. Знак + с пробелами означает, что в статье должны встретиться оба выражения.
 
-OpenAI, Anthropic, Gemini, Groq или Cloudflare Workers AI — опишите тему своими словами. Например, «Ищу статьи о нарушениях сплайсинга гена GAA при болезни Помпе». ИИ предложит теги и по желанию подготовит обзоры. Лимиты и оплата зависят от тарифа. Не отправляйте данные пациентов.
+OpenAI, Anthropic, Gemini, Groq или Cloudflare Workers AI — опишите тему своими словами. Например, «Ищу статьи о связи физической активности с качеством сна». ИИ предложит теги и по желанию подготовит обзоры. Лимиты и оплата зависят от тарифа. Не отправляйте данные пациентов.
 
 📅 Пример настройки
 
@@ -73,7 +74,7 @@ const imageOptions=['Без изображений','Одно изображен
 const mainMenu=[['Подборка сейчас'],['Настройки','Каналы']]
 const channelMenu=[['Опубликовать выпуск'],['Настройки канала','Управление доступом'],['Каналы','Личная лента']]
 function controls(channel,key,active) {
-  return [key?['Темы','Теги']:['Теги'],['Режим поиска','Фильтры'],['Синонимы','По PMID'],['Расписание','Размер выдачи'],['Формат','Иллюстрации'],
+  return [key?['Описание интересов (ИИ)','Поисковые выражения']:['Поисковые выражения'],['Режим поиска','Фильтры'],['Синонимы','По PMID'],['Расписание','Размер выдачи'],['Формат','Иллюстрации'],
     channel?['Обзоры']:['Обзоры','Ключ и провайдер'],[active?'Пауза':'Возобновить'],
     ...(channel?[]:[['Ключ NCBI','Веб-поиск'],['Сервисы ИИ','Статистика ИИ']]),
     channel?['Управление доступом','Отключить канал']:['Удалить данные'],[channel?'К меню канала':'Главное меню']]
@@ -86,14 +87,15 @@ const modeHelp=(scheduled,p)=>[
   'Глубокий · ИИ также уточняет запрос и анализирует доступные фрагменты до четырёх статей PMC. Обычно расходует больше квоты.'+(webService(p)?' Веб-поиск · '+webService(p)+'. Запрос может передаваться поисковым системам.':' Без веб-поиска. Подключение · Настройки → Веб-поиск.'),
   'В режимах с ИИ тема и материалы передаются провайдеру. Обзоры и подписи к рисункам могут расходовать квоту отдельно в любом режиме.'
 ].join('\n\n')
+const topicLimit=2000
 const prompts={
 
   provider:['Выберите основной сервис для личной ленты и каналов. Gemini, Groq и Cloudflare предлагают ограниченные бесплатные квоты. Проверьте тариф перед подключением. Ключ другого сервиса сохранится в резерве. Выбор «Без ИИ» удалит все ключи ИИ.',[['OpenAI','Anthropic'],['Gemini','Groq'],[cloud],['Без ИИ']]],
   key:['Введите отдельный ключ с лимитом расходов. Он пройдёт через Telegram и сервер. Бот попробует удалить сообщение. Ключ хранится зашифрованным. Оператор сервиса может его расшифровать. /cancel — отмена.'],
   method:['Как настроить поиск? Можно ввести готовые теги и использовать ИИ только для обзоров.',[['Описать интересы','Ввести теги']]],
-  topics:['Опишите интересы своими словами. По желанию добавьте строку «Теги» для уточнения темы. ИИ предложит варианты поиска.\n\nПример\nИщу статьи о сплайсинге гена GAA при болезни Помпе.\nТеги: GAA, exon skipping, minigene'],
-  append:['Введите дополнительные варианты поиска через запятую. Они расширят выдачу.\n\nПример\nGAA gene + exon skipping, Pompe disease + minigene'],
-  tags:['Поиск по заголовку и аннотации. Введите до 40 тегов на английском через запятую или с новой строки. Запятая разделяет варианты поиска. Знак + с пробелами требует оба выражения в заголовке или аннотации.\n\nПример\nGAA gene, GAA + Pompe disease, ARSA gene'],
+  topics:['Опишите интересы своими словами. По желанию после «Теги:» перечислите уточнения с новой строки, через запятую или точку с запятой. Отправьте всё одним сообщением до '+topicLimit+' символов. ИИ предложит варианты поиска.\n\nПример\nИщу статьи о связи физической активности с качеством сна.\nТеги:\nsleep quality\nphysical activity'],
+  append:['Отправьте дополнительные варианты одним сообщением. Пишите по одному выражению на строку или разделяйте их запятыми или точками с запятой. Каждый вариант расширяет поиск.\n\nПример\nsleep quality + walking\nsleep duration + exercise'],
+  tags:['Поиск по заголовку и аннотации. Введите до 40 тегов на английском одним сообщением. Пишите по одному выражению на строку или разделяйте их запятыми или точками с запятой. Знак + с пробелами требует оба выражения в заголовке или аннотации.\n\nПример\nsleep quality + exercise\nsleep duration + physical activity'],
   schedule:['Как часто присылать выпуск? Можно сразу ввести время ежедневного выпуска, например 06:00 Europe/Moscow, или интервал 1–168 ч.',[['Каждый день','Раз в неделю'],['Каждые 2 дня','Каждые 3 дня'],['Другой интервал','Отмена']]],
   interval:['Введите количество дней от 1 до 365, например 5. Для почасового интервала напишите 12 ч.',[['6 ч','12 ч'],['Отмена']]],
   clock:['Во сколько начинать поиск? Укажите время и часовой пояс. Первый запуск в ближайшее указанное время, затем с выбранной частотой.',[['06:00 Europe/Moscow','06:00 Europe/Amsterdam'],['Отмена']]],
@@ -122,8 +124,11 @@ async function personal(env,id,u,ctx) {
   const p=JSON.parse(bot.profile)
   if(p.provider==='Вручную без ИИ') p.provider='Без ИИ'
   const raw=(m.text||'').trim()
-  const value=['Лимит','Лимиты'].includes(raw)?'Размер выдачи':raw==='Вручную без ИИ'?'Без ИИ':raw
+  let value=['Лимит','Лимиты'].includes(raw)?'Размер выдачи':raw==='Вручную без ИИ'?'Без ИИ':raw
+  const topicSteps=['topics','tagRetry','tags','confirm','append','gaa','method']
+  const cancelTopic=['Отмена','/cancel'].includes(value)&&topicSteps.includes(p.step)&&p.step!=='method'
   const respond=async(text,buttons=[])=>{
+    if(topicSteps.includes(p.step)&&Array.isArray(buttons)&&!buttons.flat().includes('Отмена')) buttons=[...buttons,['Отмена']]
     await run(env,'UPDATE bots SET profile=?,last_update=? WHERE id=? AND owner=?',JSON.stringify(p),u.update_id,id,owner)
     return send(token,owner,text,buttons)
   }
@@ -155,6 +160,7 @@ async function personal(env,id,u,ctx) {
     delete p.suggested
     delete p.pending
     delete p.ambiguous
+    delete p.omitted
   }
   if(value==='Каналы' && !p.step && await one(env,'SELECT id FROM feeds WHERE id=?',id)) {
     const feeds=await all(env,'SELECT id,config FROM feeds WHERE bot=? AND id<>?',id,id)
@@ -179,7 +185,7 @@ async function personal(env,id,u,ctx) {
     try { chat=await ownerCheck(token,id,owner,m.chat_shared?.chat_id||value) } catch {}
     if(!chat) return respond('Нужны права владельца канала и право публикации у бота. Повторите выбор или /cancel.')
     const personal=await one(env,'SELECT config FROM feeds WHERE id=?',id)
-    const copy={...JSON.parse(personal.config),channel:chat.id,title:chat.title}
+    const copy={...searchConfig(personal.config),channel:chat.id,title:chat.title}
     await run(env,'INSERT OR IGNORE INTO feeds(id,bot,config) VALUES(?,?,?)',id+'/'+chat.id,id,JSON.stringify(copy))
     p.selected=chat.id
     delete p.step
@@ -220,10 +226,16 @@ async function personal(env,id,u,ctx) {
     const due=current.job?(JSON.parse(current.job).restore||null):current.due
     const zone=c.schedule.split(' ')[1]
     const upcoming=due?'Следующий запуск · '+new Intl.DateTimeFormat('ru-RU',{timeZone:zone==='ч'?'UTC':zone,dateStyle:'short',timeStyle:'short'}).format(due)+' '+(zone==='ч'?'UTC':zone):''
-    return respond([c.title+' · '+status,upcoming,p.key && c.topics,'Теги · '+c.tags.join(', '),(c.schedule.endsWith(' ч')?'':frequency(c.every||1)+' · ')+c.schedule+' · до '+c.limit+' статей',
+    const repair=replayedTags(c)
+    const buttons=controls(p.selected,p.key,current.due||current.job)
+    if(repair) buttons.unshift(['Исправить теги'])
+    const topic=Array.from((c.topics||'').split(/(?:^|\n)\s*(?:теги|тэги|tags)\s*:/i)[0].trim())
+    return respond([c.title+' · '+status,upcoming,p.key && topic.length>0 && 'Тема · '+topic.slice(0,600).join('')+(topic.length>600?'…':''),
+      repair && 'В теги попало описание. Для новых запросов используются только теги ниже. Нажмите «Исправить теги», чтобы проверить и сохранить список.',
+      'Теги · '+(repair?.extra||c.tags).join(', '),(c.schedule.endsWith(' ч')?'':frequency(c.every||1)+' · ')+c.schedule+' · до '+c.limit+' статей',
       c.format==='separate'?'Каждая статья отдельно · '+imageOptions[c.images||0]:'Единый дайджест',
       'По расписанию · '+modes[p.key&&[1,2].includes(c.mode)?c.mode:0],
-      'Фильтры · '+describe(c.filters),!p.selected&&('PubMed · '+(p.ncbiKey?'с ключом NCBI':'без ключа NCBI')),p.provider+(p.autoAI?' · авторезерв включён':'')+' · обзоры '+(c.extract?'выдержка':c.summary&&p.key?'ИИ':'выкл')].filter(Boolean).join('\n'),controls(p.selected,p.key,current.due||current.job))
+      'Фильтры · '+describe(c.filters),!p.selected&&('PubMed · '+(p.ncbiKey?'с ключом NCBI':'без ключа NCBI')),p.provider+(p.autoAI?' · авторезерв включён':'')+' · обзоры '+(c.extract?'выдержка':c.summary&&p.key?'ИИ':'выкл')].filter(Boolean).join('\n'),buttons)
   }
   const save=async(changeTime=false,reset=false)=>{
     const due=(!row || (changeTime && row.due))?next(c.schedule):row.due
@@ -251,6 +263,7 @@ async function personal(env,id,u,ctx) {
     return ask(step)
   }
   if(!row && !p.step) {
+    if(cancelTopic && p.key) return ask('method')
     if(p.welcomed) return ask('provider')
     p.welcomed=true
     p.step='provider'
@@ -316,7 +329,7 @@ async function personal(env,id,u,ctx) {
     if(value==='Описать интересы') return advance('topics')
     return ask('method')
   }
-  const preview=words=>{
+  const preview=(words,omitted=[],extraCount=0)=>{
     const requested=parseInterests(p.pending||'').extra
     const included=words.flatMap(word=>word.split(/\s+\+\s+|\|/)).map(t=>t.trim().toLowerCase())
     const missing=requested.filter(term=>!included.some(t=>t===term.toLowerCase() ||
@@ -324,71 +337,129 @@ async function personal(env,id,u,ctx) {
     const note=missing.length?'\n\nПроверьте подсказки, которые не вошли дословно: '+missing.join(', '):''
     p.suggested=words
     p.step='confirm'
-    return respond('Проверьте поиск. Достаточно одной строки. Внутри строки + объединяет обязательные условия, | разделяет синонимы.\n\n'+
-      words.join('\n')+note,[['Принять','Добавить теги'],['Изменить']])
+    const combined=words.filter(w=>/\s\+\s/.test(w)).length
+    const intro=[
+      'Поисковые выражения · '+words.length,
+      'Это предложения для вашей ленты. Изменения ещё не сохранены.',
+      'Статья подходит по теме, если совпадает хотя бы одна строка. Перенос строки, запятая и точка с запятой означают «ИЛИ».',
+      combined?'Знак + означает «И». В одной статье нужны все части такой строки. Они могут быть в заголовке или аннотации.':'',
+      words.some(w=>w.includes('|'))?'Знак | означает «ИЛИ» внутри условия. Из каждой группы достаточно одного варианта.':'',
+      combined===words.length?'Во всех строках есть +. Для более широкого поиска добавьте отдельную фразу без плюса.':''
+    ].filter(Boolean).join('\n')
+    return respond(intro+'\n\n'+
+      words.join('\n')+note+limitNotice(omitted,extraCount)+'\n\n«Принять» — использовать весь список. «Добавить теги» — расширить его. «Изменить» — ввести список заново. «Отмена» — выйти без изменений.',[['Принять','Добавить теги'],['Изменить']])
+  }
+  if(row && !p.step && value==='Исправить теги') {
+    if(!replayedTags(c)) return settings()
+    value=c.topics
+    p.step='tags'
+  }
+  if(p.step==='tagRetry') {
+    if(value==='Повторить запрос ИИ') {
+      value=p.pending
+      p.step='topics'
+    } else if(value==='Подсказки для GAA' && gaaContext(p.pending)) {
+      return preview(contextualGaa(p.pending,gaaContext(p.pending)))
+    } else if(value==='Мои теги без ИИ') {
+      const {extra}=parseInterests(p.pending)
+      try { searchTags(extra.join(', ')) } catch { return advance('tags') }
+      if(extra.some(t=>/^GAA$/i.test(t))) {
+        p.ambiguous=extra.filter(t=>!/^GAA$/i.test(t))
+        p.step='gaa'
+        return respond('Уточните значение GAA.',[['Ген GAA','Повтор GAA'],['Уточнить вручную']])
+      }
+      if(extra.length) return preview(extra)
+      return advance('tags')
+    } else if(value==='Изменить описание') {
+      delete p.pending
+      return advance('topics')
+    } else if(value==='Ввести теги') return advance('tags')
+    else p.step='tags'
   }
   if(p.step==='gaa') {
     if(value==='Уточнить вручную') {
       delete p.ambiguous
+      delete p.omitted
       return advance('tags')
     }
     const choices={'Ген GAA':gaaGene,'Повтор GAA':gaaRepeat}
     if(!Object.hasOwn(choices,value)) return respond('Выберите значение GAA.',[['Ген GAA','Повтор GAA'],['Уточнить вручную']])
     try {
-      const proposed=tags([...p.ambiguous,...contextualGaa(p.pending||'',choices[value])].join(', '))
+      const omitted=p.omitted?.examples||[]
+      omitted.language=p.omitted?.language
+      omitted.invalid=p.omitted?.invalid
+      const previous=p.omitted?.count||0
+      const context=contextualGaa(p.pending||'',choices[value])
+      const proposed=p.omitted?fitSuggestions([...context,...p.ambiguous],omitted):tags([...p.ambiguous,...context].join(', '))
+      delete p.omitted
       delete p.ambiguous
-      return preview(proposed)
+      return preview(proposed,omitted,Math.max(0,previous-3))
     } catch { return advance('tags') }
   }
   if(p.step==='confirm' && value==='Добавить теги') return ask('append')
   if((p.step==='topics' && /^GAA$/i.test(value)) || ['tags','append'].includes(p.step)) {
-    let entered
+    let entered,combined=false
     try {
-      entered=tags(p.step==='append'?[...p.suggested,value].join(', '):value)
-    } catch { return ask(p.step) }
+      const parsed=parseInterests(value)
+      combined=parsed.topic!==value
+      const list=combined?parsed.extra.join(', '):value
+      searchTags(list)
+      entered=searchTags(p.step==='append'?[...p.suggested,list].join(', '):list)
+      if(combined && parsed.topic && p.step==='tags') {
+        if(Array.from(value).length>topicLimit) return respond('Сократите сообщение до 2000 символов.')
+        p.pending=value
+      }
+    } catch {
+      return respond('Если есть описание, начните новую строку со слова «Теги» и двоеточия.\n\n'+prompts.tags[0])
+    }
     if(entered.some(t=>/^GAA$/i.test(t))) {
       p.ambiguous=entered.filter(t=>!/^GAA$/i.test(t))
       p.step='gaa'
       return respond('Что означает GAA в вашем запросе? Для других значений введите уточняющую фразу.',
         [['Ген GAA','Повтор GAA'],['Уточнить вручную']])
     }
-    if(p.step==='append') return preview(entered)
+    if(combined || p.step==='append') return preview(entered)
   }
   if(p.step==='topics') {
-    if(!value || value.length>600) return ask('topics')
+    const length=Array.from(value).length
+    if(length>topicLimit) return respond('Длина сообщения вместе с тегами — '+length+' символов. Максимум — '+topicLimit+'. Сократите текст минимум на '+(length-topicLimit)+' симв. и отправьте заново.')
     let input
-    try { input=parseInterests(value) } catch { return ask('topics') }
-    if(!input.topic) return ask('topics')
+    try { input=parseInterests(value) } catch {
+      return respond('Проверьте строку «Теги». Допускается до 40 условий по 200 символов, всего до 1100 символов. Уберите двойные кавычки, квадратные скобки и обратные косые черты. Проверьте, что по обе стороны операторов + и | есть слова. Отправьте описание и теги ещё раз.')
+    }
+    if(!input.topic) return respond('Перед строкой «Теги» напишите, какие статьи вы ищете. Отправьте описание и теги одним текстовым сообщением.')
     p.pending=value
     if(p.key) {
       const known=gaaContext(input.topic)
       const hasGaa=input.extra.some(t=>/^GAA$/i.test(t))
       const context=hasGaa && known ? contextualGaa(input.topic,known) : []
+      const trace={service:p.provider}
+      const omitted=[]
       try {
-        const suggested=generatedTags(await ai(env,id,p,value),input.topic)
-        p.suggested=tags([...context,...suggested].join(', '))
-      }
-      catch(error) {
-        if(context.length) {
-          await send(token,owner,'ИИ не сформировал запрос. Проверьте запасные фразы для GAA и добавьте другие темы вручную.')
-          return preview(context)
-        }
-        await send(token,owner,error.status===429?'Достигнут лимит ИИ. Введите теги вручную или повторите позже.':'Модель не вернула теги. Проверьте ключ и баланс или введите теги вручную.')
-        return advance('tags')
+        const answer=await ai(env,id,p,value,false,trace)
+        p.suggested=generatedTags(answer,input.topic,omitted,context)
+      } catch(error) {
+        const reason=diagnostic(error,trace)
+        p.step='tagRetry'
+        const options=[['Повторить запрос ИИ','Изменить описание'],['Ввести теги']]
+        if(context.length) options.push(['Подсказки для GAA'])
+        if(input.extra.length) options.push(['Мои теги без ИИ'])
+        return respond(reason+'.\n\nОписание сохранено до отмены. Повторный запрос может расходовать квоту ИИ. Можно прислать готовые теги или выйти без сохранения изменений.\n\n'+prompts.tags[0],options)
       }
       if(hasGaa && !known) {
+        p.omitted={invalid:omitted.invalid,language:omitted.language,examples:omitted.slice(0,3).map(t=>t.slice(0,121)),count:omitted.length}
         p.ambiguous=p.suggested.filter(t=>!(/\bGAA\b/i.test(t)))
         p.step='gaa'
         return respond('Уточните значение GAA.',[['Ген GAA','Повтор GAA'],['Уточнить вручную']])
       }
-      return preview(p.suggested)
+      return preview(p.suggested,omitted)
     }
     return advance('tags')
   }
   if(p.step==='confirm' && value!=='Принять') return advance('tags')
   if(['confirm','tags'].includes(p.step)) {
-    try { c.tags=p.step==='confirm'?p.suggested:tags(value) } catch { return ask('tags') }
-    if(p.pending) c.topics=p.pending
+    try { c.tags=searchTags(p.step==='confirm'?p.suggested.join(', '):value) } catch { return ask('tags') }
+    if(p.pending) c.topics=parseInterests(p.pending).topic
     else delete c.topics
     delete p.pending
     delete p.suggested
@@ -496,6 +567,8 @@ async function personal(env,id,u,ctx) {
   if(value==='Режим поиска') return p.key?ask('mode'):respond('Сейчас включён стандартный поиск. Для двух режимов с ИИ подключите ключ в личной ленте через «Ключ и провайдер».',controls(p.selected,p.key,row.due))
   if(value==='Иллюстрации') return c.format==='separate'?ask('images'):
     respond('Сначала выберите «Формат» → «Каждая статья отдельно».',controls(p.selected,p.key,row.due))
+  if(value==='Описание интересов (ИИ)') value='Темы'
+  if(value==='Поисковые выражения') value='Теги'
   const actions={'Темы':p.key?'topics':'tags','Теги':'tags','Расписание':'schedule','Размер выдачи':'limit','Формат':'format'}
   if(!p.selected) Object.assign(actions,{'Ключ и провайдер':'provider','Удалить данные':'erase'})
   if(value==='Обзоры') return summaryMenu()

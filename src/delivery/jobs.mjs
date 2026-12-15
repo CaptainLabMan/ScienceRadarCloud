@@ -2,7 +2,7 @@ import {validGrant,live,audit} from '../telegram/access.mjs'
 import {excerpt,bm25} from '../search/free.mjs'
 import {scheduledOrder} from '../ai/intelligence.mjs'
 import {illustrations,postArticle} from './figures.mjs'
-import {one,all,run,next,ai,tokenFor,send,ownerCheck} from '../core.mjs'
+import {searchConfig,one,all,run,next,ai,tokenFor,send,ownerCheck} from '../core.mjs'
 import {following,watchStart} from './periods.mjs'
 import {collect,search,finish,progress} from './more.mjs'
 import {arxivId} from '../search/arxiv.mjs'
@@ -131,7 +131,7 @@ export async function processJob(env,{id,version}) {
   const row=await one(env,'UPDATE feeds SET lease=? WHERE id=? AND version=? AND lease<=? AND due<=? RETURNING *',
     now+180000,id,version,now,now)
   if(!row) return
-  const c=JSON.parse(row.config)
+  const c=searchConfig(row.config)
   const old=JSON.parse(row.job||'{}')
   if(old.manual&&old.deadline&&old.deadline<=now) {
     await run(env,'UPDATE feeds SET due=?,job=NULL,lease=0,version=version+1 WHERE id=? AND version=?',old.restore,id,version)
